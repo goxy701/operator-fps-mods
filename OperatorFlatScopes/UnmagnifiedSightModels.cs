@@ -46,6 +46,7 @@ internal static class UnmagnifiedSightModels
     private static readonly List<MeshState> meshes = new();
     private static readonly List<MeshState> pipMeshes = new();
     private static readonly List<MeshState> heldMeshes = new();
+    private static readonly List<MeshState> rearMeshes = new();
     private static readonly List<ScopeInputSetter> heldScopes = new();
     private static readonly List<Renderer> hidden = new();
     private static readonly List<MeshState> faded = new();
@@ -173,7 +174,9 @@ internal static class UnmagnifiedSightModels
             var visited = new HashSet<Renderer>();
             foreach (var part in weapon.GetComponentsInChildren<WeaponAttachment>(true))
             {
-                if (part != null && (part.Category is AttachmentCategory.Sight or AttachmentCategory.Scope or AttachmentCategory.Magnifier ||
+                if (IsRearIron(part))
+                    AddRearMeshes(part, root, heldMeshes);
+                else if (part != null && (part.Category is AttachmentCategory.Sight or AttachmentCategory.Scope or AttachmentCategory.Magnifier ||
                     FlatScopesPlugin.IsOpticSupport(part)))
                     AddModelMeshes(part, root, reticles, visited, heldMeshes, preserveOptics: true);
             }
@@ -209,6 +212,14 @@ internal static class UnmagnifiedSightModels
 
             bool hideSight = setting.Value == SightModelAppearance.Hidden;
             int selectedOpacity = GetOpacity();
+            if (hideSight || selectedOpacity == 0)
+            {
+                foreach (var rear in rearMeshes)
+                    if (HideForRender(rear.Renderer))
+                        presentationFrame = Time.frameCount;
+            }
+            else if (selectedOpacity < 100)
+                RenderTranslucentCasings(rearMeshes, selectedOpacity);
             bool activeMagnifier = false;
             if (!transitioning)
             {
@@ -401,6 +412,28 @@ internal static class UnmagnifiedSightModels
         return true;
     }
 
+    internal static bool IsRearIron(WeaponAttachment part)
+    {
+        if (part == null || part.Category != AttachmentCategory.IronSight)
+            return false;
+        return part.AttachmentType switch
+        {
+            WeaponAttachmentSlot.SlotType.RearSight => true,
+            WeaponAttachmentSlot.SlotType.Picatinny => part.GetComponentInChildren<ADS>(true) != null,
+            WeaponAttachmentSlot.SlotType.ProprietaryRailMount => part.WeaponModName() == "STACCATO Rear Iron Sight",
+            _ => false
+        };
+    }
+
+    private static void AddRearMeshes(WeaponAttachment part, Transform root, List<MeshState> destination)
+    {
+        // A carry handle can have a separate optic attached. Only include the iron's own geometry.
+        foreach (var renderer in part.GetComponentsInChildren<Renderer>(true))
+            if ((renderer.TryCast<MeshRenderer>() != null || renderer.TryCast<SkinnedMeshRenderer>() != null) &&
+                FlatScopesPlugin.FindMount(renderer.transform, root) == part)
+                destination.Add(new MeshState { Renderer = renderer });
+    }
+
     private static void InspectSight(WeaponBase weapon, ADS sight)
     {
         if (cachedWeapon != weapon)
@@ -413,6 +446,11 @@ internal static class UnmagnifiedSightModels
         cachedPip = null;
         scopes = weapon.GetComponentsInChildren<ScopeInputSetter>(true);
         var root = weapon.transform;
+        var parts = weapon.GetComponentsInChildren<WeaponAttachment>(true);
+        rearMeshes.Clear();
+        foreach (var part in parts)
+            if (IsRearIron(part))
+                AddRearMeshes(part, root, rearMeshes);
         nativeDisplayScopes.Clear();
         foreach (var input in scopes)
             if (!CanHideIdleProjection(input, root))
@@ -452,7 +490,7 @@ internal static class UnmagnifiedSightModels
             for (int i = start; i < meshes.Count; i++)
                 meshes[i].KeepVisibleInHidden = true;
         }
-        foreach (var part in weapon.GetComponentsInChildren<WeaponAttachment>(true))
+        foreach (var part in parts)
             if (part != null && part.Category == AttachmentCategory.Magnifier)
                 AddModelMeshes(part, root, reticles, visited, meshes, magnifier: true);
         var lenses = new HashSet<Renderer>();
@@ -630,6 +668,7 @@ internal static class UnmagnifiedSightModels
         meshes.Clear();
         pipMeshes.Clear();
         heldMeshes.Clear();
+        rearMeshes.Clear();
         heldScopes.Clear();
         nativeDisplayScopes.Clear();
         heldWeapon = null;
@@ -643,6 +682,11 @@ internal static class UnmagnifiedSightModels
 
     private static void ReleaseMaterials()
     {
+        foreach (var mesh in rearMeshes)
+        {
+            mesh.Original = null;
+            mesh.Fade = null;
+        }
         foreach (var mesh in meshes)
         {
             mesh.Original = null;

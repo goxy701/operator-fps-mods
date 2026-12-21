@@ -25,6 +25,7 @@ internal sealed class ReflexReticleOverlay : IDisposable
         public Material Material;
         public Texture Source;
         public Texture2D Overlay;
+        public Color Hue;
         public bool Pending;
     }
 
@@ -80,30 +81,41 @@ internal sealed class ReflexReticleOverlay : IDisposable
         return entry.Overlay;
     }
 
-    internal static float Opacity(HWSReticleBrightness sight)
+    internal Color Illumination(HWSReticleBrightness sight)
     {
         Material material = sight?.ReticleRenderer?.sharedMaterial;
-        if (material == null || !material.HasProperty(ReticleBrightness))
-            return 1f;
+        if (material == null || !material.HasProperty(ReticleBrightness) ||
+            !textures.TryGetValue(material.GetInstanceID(), out var entry) || entry.Material != material)
+            return Color.white;
 
         float brightness = material.GetFloat(ReticleBrightness);
         if (!float.IsFinite(brightness))
-            return 1f;
+            return Color.white;
         if (brightness <= 0f)
-            return 0f;
+            return Color.clear;
 
-        var settings = sight.reticleSettings;
+        // The front sight owns the illumination steps. The relay camera can stay at 1 throughout.
+        // Native HDR values span orders of magnitude and the first few steps can be nonmonotonic.
+        var steps = sight.reticleSettings;
         int index = sight.CurrentBrightnessSetting;
-        // Native HDR steps can span three orders of magnitude and even decrease between two levels.
-        // Preserve the selected step on an SDR canvas, including a usable lowest positive level.
-        if (settings != null && settings.Length > 1 && index >= 0 && index < settings.Length &&
-            settings[index] != null && Mathf.Approximately(settings[index].ReticleBrightness, brightness))
-            return Mathf.Lerp(0.42f, 1f, index / (settings.Length - 1f));
-        float reference = settings != null && sight.DefaultBrightnessSetting >= 0 &&
-            sight.DefaultBrightnessSetting < settings.Length ? settings[sight.DefaultBrightnessSetting]?.ReticleBrightness ?? 1f : 1f;
-        if (!float.IsFinite(reference) || reference <= 0f)
-            reference = 1f;
-        return 0.42f + 0.58f * brightness / (brightness + reference);
+        int normal = sight.DefaultBrightnessSetting;
+        float level;
+        if (steps != null && steps.Length > 1 && index >= 0 && index < steps.Length &&
+            steps[index] != null && Mathf.Approximately(steps[index].ReticleBrightness, brightness))
+        {
+            level = index / (steps.Length - 1f);
+        }
+        else
+        {
+            float reference = steps != null && normal >= 0 && normal < steps.Length
+                ? steps[normal]?.ReticleBrightness ?? 1f : 1f;
+            level = brightness / (brightness + (float.IsFinite(reference) && reference > 0f ? reference : 1f));
+        }
+
+        // Simulate the brightening emitter on an SDR canvas without enlarging or blooming the mask.
+        Color color = Color.Lerp(entry.Hue, Color.white, 0.88f * level);
+        color.a = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(level * 1.65f));
+        return color;
     }
 
     private static Texture FindReticleTexture(Material material)
@@ -195,6 +207,17 @@ internal sealed class ReflexReticleOverlay : IDisposable
             if (!MaskReticle(pixels, Width, tint))
                 return;
 
+            // Keep the source alpha artwork. Recover the emitter hue from the actual lit pixels,
+            // including reticles with color baked into the texture instead of a material property.
+            Vector3 rgb = Vector3.zero;
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                var p = pixels[i];
+                rgb += new Vector3(p.r, p.g, p.b) * p.a;
+                pixels[i] = new Color32(255, 255, 255, p.a);
+            }
+            rgb /= Mathf.Max(1f, Mathf.Max(rgb.x, Mathf.Max(rgb.y, rgb.z)));
+            entry.Hue = new Color(rgb.x, rgb.y, rgb.z, 1f);
             var texture = new Texture2D(Width, Width, TextureFormat.RGBA32, false);
             texture.name = entry.Source.name;
             texture.wrapMode = TextureWrapMode.Clamp;

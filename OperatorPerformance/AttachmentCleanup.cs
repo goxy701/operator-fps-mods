@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace OperatorPerformance;
 
-[BepInPlugin(Id, "Performance for OPERATOR", "0.3.8")]
+[BepInPlugin(Id, "Performance for OPERATOR", "0.3.9")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class AttachmentCleanup : BasePlugin
 {
@@ -27,6 +27,10 @@ public sealed class AttachmentCleanup : BasePlugin
         if (Config.Bind("Attachment cleanup", "Enabled", true,
                 "Spread batches of expired attachment releases over adjacent offline cleanup sweeps.").Value)
             InstallCleanup();
+
+        if (Config.Bind("Equipment", "SkipDuplicateGearPlacement", true,
+                "Skip a duplicate local gear update after the player animation solver placed it this frame.").Value)
+            GearPlacement.Install(harmony, Log);
 
         if (Config.Bind("Interface", "SkipHiddenMenuClipping", true,
                 "Skip clipping for the local disabled PlayMenu canvas in all sessions.").Value)
@@ -54,6 +58,7 @@ public sealed class AttachmentCleanup : BasePlugin
     public override bool Unload()
     {
         harmony?.UnpatchSelf();
+        GearPlacement.Detach();
         PipRenderTarget.Dispose();
         return true;
     }
@@ -66,12 +71,14 @@ public sealed class AttachmentCleanup : BasePlugin
 
     private static void BeforeSweep(LoadoutManager._UnloadSweep_d__69 __instance, out long __state)
     {
-        __state = 0;
+        __state = default;
         float now = Time.unscaledTime;
         if (LoadoutManager.LoadingLoadout || __instance._resumeAt_5__4 > now)
             return;
 
-        if (!IsOfflineSession())
+        // MoveNext yields without visiting the banks during missions. Don't walk or rewrite
+        // hundreds of expired deadlines on every tick while the game cannot release them.
+        if ((!GameManager.InOpRoom && !FrameRateLimiter.InMainMenu) || !IsOfflineSession())
             return;
 
         var banks = LoadoutManager._banks;
@@ -90,17 +97,17 @@ public sealed class AttachmentCleanup : BasePlugin
                 break;
         }
 
+        if (deferred.Count == 0)
+            return;
+        __state = Stopwatch.GetTimestamp();
         // Hide only deadlines for this call. The original coroutine still owns each release.
         foreach (var entry in deferred)
             due[entry.Key] = float.PositiveInfinity;
-
-        if (deferred.Count != 0)
-            __state = Stopwatch.GetTimestamp();
     }
 
-    private static void AfterSweep(LoadoutManager._UnloadSweep_d__69 __instance, long __state, Exception __exception)
+    private static void AfterSweep(long __state)
     {
-        if (__state == 0 && deferred.Count == 0)
+        if (deferred.Count == 0)
             return;
 
         var banks = LoadoutManager._banks;
@@ -116,17 +123,12 @@ public sealed class AttachmentCleanup : BasePlugin
 
         int deferredCount = deferred.Count;
         deferred.Clear();
-        if (__exception == null && deferredCount > 0)
-        {
-            // The sweep normally backs off by the full unload delay. Drain this already-expired batch on its next tick.
-            __instance._resumeAt_5__4 = MathF.Min(__instance._resumeAt_5__4, Time.unscaledTime + 0.9f);
-        }
-
+        // The game already retries on its next tick. Leave the stock loading delay alone.
         if (__state != 0)
         {
             double milliseconds = (Stopwatch.GetTimestamp() - __state) * 1000.0 / Stopwatch.Frequency;
-            if (deferredCount > 0 || milliseconds >= 2.0)
-                log.LogInfo($"Attachment sweep took {milliseconds:0.00} ms with {deferredCount} expired entries left for the next tick.");
+            if (milliseconds >= 2.0)
+                log.LogInfo($"Attachment sweep took {milliseconds:0.00} ms with {deferredCount} deadlines deferred.");
         }
     }
 }

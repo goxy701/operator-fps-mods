@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <LoaderReference Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;0Harmony" />
-    <GameReference Include="Assembly-CSharp;Il2Cppmscorlib;Il2CppSystem.Core;Mirror;Unity.Addressables;UnityEngine.CoreModule;UnityEngine.UIModule;UnityEngine.UI" />
+    <GameReference Include="Assembly-CSharp;Assembly-CSharp-firstpass;Il2Cppmscorlib;Il2CppSystem.Core;Mirror;Unity.Addressables;UnityEngine.CoreModule;UnityEngine.UIModule;UnityEngine.UI" />
     <Reference Include="@(LoaderReference)">
       <HintPath>$(BepInExRoot)\core\%(Identity).dll</HintPath>
       <Private>false</Private>

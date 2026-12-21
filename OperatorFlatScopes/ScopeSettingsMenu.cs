@@ -79,7 +79,7 @@ internal static class ScopeSettingsMenu
             PauseMenuScreen.RowSections[OpacityLabel] = Section;
             PauseMenuScreen.LabelNames[OpacityLabel] = OpacityLabel;
             PauseMenuScreen.RowHelp[Label] = "Choose the stock scope image or full-screen zoom for supported scopes.";
-            PauseMenuScreen.RowHelp[ModelLabel] = "Translucent fades optic bodies. Hidden also removes the unmagnified sight body while keeping its reticle during aim.";
+            PauseMenuScreen.RowHelp[ModelLabel] = "Translucent fades optic bodies and rear irons. Hidden removes rear irons and reflex housings while aiming. Use Stock if you need the rear aperture.";
             PauseMenuScreen.RowHelp[HeldLabel] = "Fades mounted optic bodies and supports while holding the weapon outside ADS.";
             PauseMenuScreen.RowHelp[CoOpLabel] = "Private co-op checks matching mods automatically. All lobbies includes public games. Confirm everyone uses the same mods yourself.";
             PauseMenuScreen.RowHelp[OpacityLabel] = "Sets the shared body opacity for held optics, translucent sights, magnifiers, and picture-in-picture housings.";

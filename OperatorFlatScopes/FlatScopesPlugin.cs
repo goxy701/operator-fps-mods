@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.28")]
+[BepInPlugin(Id, "Clear Sights", "0.6.29")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -252,7 +252,7 @@ public sealed class FlatScopesPlugin : BasePlugin
         reticleHeight = reflexOverlay.ProjectedHeight(main, preparedArtwork, 1f);
         EnsureReticle();
         if (TryDrawReticle(preparedArtwork, main, front.SightForward, front.MarkerUp,
-            ReflexReticleOverlay.Opacity(preparedReticle), 0f))
+            reflexOverlay.Illumination(preparedReticle), 0f))
             SuppressRenderer(native);
     }
 
@@ -379,14 +379,14 @@ public sealed class FlatScopesPlugin : BasePlugin
                 restoreRotation = true;
             }
             main.worldToCameraMatrix = scopedView;
-            float opacity = relay ? ReflexReticleOverlay.Opacity(relaySight) : 1f;
+            Color illumination = relay ? reflexOverlay.Illumination(relaySight) : Color.white;
             float lowZoomFit = 0f;
             if (!relay && optic.MagnificationMax > optic.MagnificationMin)
             {
                 float zoom = Mathf.InverseLerp(optic.MagnificationMin, optic.MagnificationMax, magnification);
                 lowZoomFit = Mathf.Clamp01((0.75f - zoom) * 4f);
             }
-            if (!TryDrawReticle(reticleTexture, main, direction, opticUp, opacity, lowZoomFit))
+            if (!TryDrawReticle(reticleTexture, main, direction, opticUp, illumination, lowZoomFit))
             {
                 RestoreCamera();
                 return;
@@ -715,7 +715,7 @@ public sealed class FlatScopesPlugin : BasePlugin
         return image;
     }
 
-    private static bool TryDrawReticle(Texture2D texture, Camera camera, Vector3 direction, Vector3 opticUp, float opacity, float lowZoomFit)
+    private static bool TryDrawReticle(Texture2D texture, Camera camera, Vector3 direction, Vector3 opticUp, Color illumination, float lowZoomFit)
     {
         // Project a direction directly. Adding it to a large map coordinate loses subpixel precision.
         Matrix4x4 view = camera.worldToCameraMatrix;
@@ -728,7 +728,7 @@ public sealed class FlatScopesPlugin : BasePlugin
             return false;
 
         reticle.texture = texture;
-        reticle.color = new Color(1f, 1f, 1f, opacity);
+        reticle.color = illumination;
         RectTransform rect = reticle.rectTransform;
         Vector3 up = view.MultiplyVector(opticUp);
         float roll = Mathf.Atan2(-up.x, up.y);
