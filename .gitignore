@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.dll
+*.pdb
+*.log
+*.cfg
+*.es3

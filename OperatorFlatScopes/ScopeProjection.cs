@@ -1,0 +1,32 @@
+using System;
+
+namespace OperatorFlatScopes;
+
+public static class ScopeProjection
+{
+    public static float MagnifiedFov(float adsFov, float magnification)
+    {
+        const double radiansPerHalfDegree = Math.PI / 360.0;
+        if (!float.IsFinite(adsFov) || adsFov <= 0 || adsFov >= 180 ||
+            !float.IsFinite(magnification) || magnification < 1)
+        {
+            return float.NaN;
+        }
+
+        return (float)(Math.Atan(Math.Tan(adsFov * radiansPerHalfDegree) / magnification) /
+            radiansPerHalfDegree);
+    }
+
+    public static bool UsesStockDisplay(string opticName) =>
+        opticName.Contains("REAP-IR", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("thermal", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("digital", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("night vision", StringComparison.OrdinalIgnoreCase);
+
+    internal static float ReticleHeightFraction(float opticScale, bool variableZoom)
+    {
+        float fullZoomHeight = Math.Clamp(0.95f * opticScale, 0.22f, 0.86f);
+        // Full-width reticle textures need a compact reference and enough pixels for the aiming marks.
+        return variableZoom ? Math.Clamp(fullZoomHeight * 0.65f, 0.16f, 0.24f) : fullZoomHeight;
+    }
+}

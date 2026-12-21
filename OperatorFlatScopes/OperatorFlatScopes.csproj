@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <BepInExRoot Condition="'$(BepInExRoot)' == ''">C:\Program Files (x86)\Steam\steamapps\common\OPERATOR\BepInEx</BepInExRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <LoaderReference Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;0Harmony" />
+    <GameReference Include="Assembly-CSharp;com.rlabrecque.steamworks.net;Operator.Workshop.Runtime;Mirror;Il2Cppmscorlib;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.UIModule;UnityEngine.UI;Unity.TextMeshPro;Unity.RenderPipelines.HighDefinition.Runtime" />
+    <GameReference Include="UnityEngine.ManagedKernelModule" Condition="Exists('$(BepInExRoot)\interop\UnityEngine.ManagedKernelModule.dll')" />
+    <Reference Include="@(LoaderReference)">
+      <HintPath>$(BepInExRoot)\core\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="@(GameReference)">
+      <HintPath>$(BepInExRoot)\interop\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
