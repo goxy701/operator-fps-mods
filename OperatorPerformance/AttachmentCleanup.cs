@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace OperatorPerformance;
 
-[BepInPlugin(Id, "Performance for OPERATOR", "0.3.9")]
+[BepInPlugin(Id, "Performance for OPERATOR", "0.3.10")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class AttachmentCleanup : BasePlugin
 {
@@ -36,6 +36,10 @@ public sealed class AttachmentCleanup : BasePlugin
                 "Skip clipping for the local disabled PlayMenu canvas in all sessions.").Value)
             HiddenMenuClipping.Install(harmony, Log);
 
+        if (Config.Bind("Rendering", "SkipEmptyComposites", true,
+                "Skip redundant full-frame copies when the main view has no scheduled reticle, scope image or camera UI.").Value)
+            EmptyComposites.Install(harmony, Log);
+
         if (Config.Bind("Picture in picture", "FitScopeRenderTarget", true,
                 "Use a smaller native-format target for small conventional PiP lenses on your active weapon in all sessions.").Value)
             PipRenderTarget.Install(harmony, Log);
@@ -58,6 +62,7 @@ public sealed class AttachmentCleanup : BasePlugin
     public override bool Unload()
     {
         harmony?.UnpatchSelf();
+        EmptyComposites.Dispose();
         GearPlacement.Detach();
         PipRenderTarget.Dispose();
         return true;
