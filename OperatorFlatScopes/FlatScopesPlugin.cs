@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.27")]
+[BepInPlugin(Id, "Clear Sights", "0.6.28")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -57,8 +57,6 @@ public sealed class FlatScopesPlugin : BasePlugin
     private static Renderer nativeRelayReticle;
     private static HWSReticleBrightness relaySight;
     private static float reticleHeight;
-    private static Renderer sizedRelayReticle;
-    private static float relayReticleFraction;
     private static readonly List<Renderer> weaponSilhouette = new();
     private static ScopeInputSetter preparedRelay;
     private static ADS preparedFrontSight;
@@ -160,6 +158,10 @@ public sealed class FlatScopesPlugin : BasePlugin
 
             bool magnifier = sight.Flip?.IsMagnifier == true;
             bool canAim = CanDrawMagnifiedView(weapon, player);
+            // Warm the artwork once, then leave a held, idle magnifier alone.
+            if (magnifier && !canAim && preparedRelay == __instance && preparedArtwork != null &&
+                weapon.ADS_Fixed?.CurrentAdsAmount <= 0.001f && !sight.Flip.InTransit)
+                return;
             if (!magnifier && (!__instance.camEnabled || !canAim))
                 return;
             if (!PrivateCoop.AllowsOptics())
@@ -244,8 +246,10 @@ public sealed class FlatScopesPlugin : BasePlugin
                 SuppressRenderer(native);
             return;
         }
-        // Match the native 1x HS510c ring (~36 px at 1080p), independent of the folded magnifier.
-        reticleHeight = main.pixelHeight * 0.09f;
+        // Leave the actual 1x shader in charge until the flip takes the front window away.
+        if (input.ads.Flip is { Aimable: false, InTransit: false } && native.enabled && !native.forceRenderingOff)
+            return;
+        reticleHeight = reflexOverlay.ProjectedHeight(main, preparedArtwork, 1f);
         EnsureReticle();
         if (TryDrawReticle(preparedArtwork, main, front.SightForward, front.MarkerUp,
             ReflexReticleOverlay.Opacity(preparedReticle), 0f))
@@ -312,7 +316,9 @@ public sealed class FlatScopesPlugin : BasePlugin
                 cachedRelay = relay;
             }
 
-            Texture2D reticleTexture = relay ? reflexOverlay.Get(nativeRelayReticle as MeshRenderer, out _) : optic.ReticleTexture;
+            Texture2D reticleTexture = !relay ? optic.ReticleTexture :
+                preparedRelayFrame == Time.frameCount && preparedRelay == aiming && preparedReticle == relaySight
+                    ? preparedArtwork : reflexOverlay.Get(nativeRelayReticle as MeshRenderer, out _);
             if (reticleTexture == null || (!relay && reticleTexture.name == "EmptyReticle"))
                 return;
 
@@ -334,8 +340,8 @@ public sealed class FlatScopesPlugin : BasePlugin
             float directionDot = Vector3.Dot(eye.forward, direction);
             if (!float.IsFinite(directionDot) || directionDot <= 0f)
                 return;
-            reticleHeight = main.pixelHeight * (relay ? RelayReticleFraction(main, nativeRelayReticle) :
-                ScopeProjection.ReticleHeightFraction(optic.ReticleScale, optic.MagnificationMax > optic.MagnificationMin));
+            reticleHeight = relay ? reflexOverlay.ProjectedHeight(main, reticleTexture, magnification) :
+                main.pixelHeight * ScopeProjection.ReticleHeightFraction(optic.ReticleScale, optic.MagnificationMax > optic.MagnificationMin);
             if (!float.IsFinite(reticleHeight) || reticleHeight <= 0)
                 return;
 
@@ -440,24 +446,6 @@ public sealed class FlatScopesPlugin : BasePlugin
         return pupil > 0f && (offset - axis * distance).sqrMagnitude <= pupil * pupil;
     }
 
-    private static float RelayReticleFraction(Camera camera, Renderer native)
-    {
-        const float maximumNormalFraction = 0.12f;
-        if (sizedRelayReticle != native)
-        {
-            sizedRelayReticle = native;
-            relayReticleFraction = 0f;
-        }
-        if (relayReticleFraction == 0f)
-        {
-            // Weapon animation can briefly bring the projected reticle mesh too close to the camera.
-            float fraction = ScopeFOVHelper.GetRendererViewportHeight(camera, native);
-            if (fraction > 0f && fraction <= maximumNormalFraction)
-                relayReticleFraction = fraction;
-        }
-        return relayReticleFraction > 0f ? relayReticleFraction : 0.075f;
-    }
-
     private static bool TryFrameReticle(Matrix4x4 view, Vector3 direction, float fov, float aspect, out Quaternion correction)
     {
         correction = Quaternion.identity;
@@ -541,7 +529,6 @@ public sealed class FlatScopesPlugin : BasePlugin
         if (cachedWeapon != null && root.transform.IsChildOf(cachedWeapon.transform))
         {
             cachedSightFrame = -1;
-            sizedRelayReticle = null;
         }
         if (preparedRelay != null && preparedRelay.transform.IsChildOf(root.transform))
         {

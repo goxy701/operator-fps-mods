@@ -16,6 +16,8 @@ internal sealed class ReflexReticleOverlay : IDisposable
     private static readonly int ReticleBrightness = Shader.PropertyToID("_Reticle_Brightness");
     private readonly ManualLogSource log;
     private readonly Dictionary<int, Entry> textures = new();
+    private Texture2D calibratedArtwork;
+    private float canvasAtOnePower;
     private bool disposed;
 
     private sealed class Entry
@@ -27,6 +29,28 @@ internal sealed class ReflexReticleOverlay : IDisposable
     }
 
     public ReflexReticleOverlay(ManualLogSource log) => this.log = log;
+
+    internal float ProjectedHeight(Camera camera, Texture2D artwork, float power)
+    {
+        if (calibratedArtwork != artwork)
+        {
+            // Canvas including transparent margins, measured at 1080p / 60 degrees vertical.
+            // Use the texture, never the animated window distance or a cached ADS pose.
+            canvasAtOnePower = artwork.name switch
+            {
+                "RETICLE 2" => 36f, // EXPS-3 and HD, 27-28 px ring
+                "ROMEO8T_red_dot_reticle_Emission" => 93f, // 114 px ring at 3.25x
+                "OKP7 Reticle" => 64f, // 162-172 px span at 3.25x
+                _ => 0f
+            };
+            calibratedArtwork = artwork;
+        }
+        // Uncalibrated artwork keeps the original fallback until measured.
+        if (canvasAtOnePower == 0f)
+            return camera.pixelHeight * 0.075f;
+        float projection = Mathf.Tan(30f * Mathf.Deg2Rad) / Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
+        return camera.pixelHeight * Mathf.Min(0.45f, canvasAtOnePower / 1080f * power * projection);
+    }
 
     public Texture2D Get(MeshRenderer renderer, out bool pending)
     {

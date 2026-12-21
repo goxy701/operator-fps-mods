@@ -4,8 +4,8 @@ Two unofficial, independent BepInEx plugins for OPERATOR on Windows. Use either 
 
 | Plugin | What it changes |
 | --- | --- |
-| [Clear Sights 0.6.27](OperatorFlatScopes/) | Choose full-screen magnification or picture-in-picture (PiP). Adjust sight housings, mounts and held opacity in **Settings → Player → Clear Sights**. |
-| [Performance for OPERATOR 0.3.7](OperatorPerformance/) | Spreads attachment cleanup across offline sweeps, skips clipping work on a hidden menu and sizes eligible PiP render targets to the lens. |
+| [Clear Sights 0.6.28](OperatorFlatScopes/) | Choose full-screen magnification or picture-in-picture (PiP). Adjust sight housings, mounts and held opacity in **Settings → Player → Clear Sights**. |
+| [Performance for OPERATOR 0.3.8](OperatorPerformance/) | Spreads attachment cleanup across offline sweeps, skips clipping work on a hidden menu and sizes eligible PiP render targets to the lens. |
 
 ## Install
 

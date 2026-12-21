@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace OperatorPerformance;
 
-[BepInPlugin(Id, "Performance for OPERATOR", "0.3.7")]
+[BepInPlugin(Id, "Performance for OPERATOR", "0.3.8")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class AttachmentCleanup : BasePlugin
 {
@@ -76,7 +76,8 @@ public sealed class AttachmentCleanup : BasePlugin
 
         var banks = LoadoutManager._banks;
         var due = banks != null && banks.Length > 0 ? banks[0]?.DueAt : null;
-        if (due == null || due.Count == 0)
+        // The stock sweep can process this entire bank without a second enumeration.
+        if (due == null || due.Count <= BatchSize)
             return;
 
         int eligible = 0;
@@ -93,7 +94,8 @@ public sealed class AttachmentCleanup : BasePlugin
         foreach (var entry in deferred)
             due[entry.Key] = float.PositiveInfinity;
 
-        __state = Stopwatch.GetTimestamp();
+        if (deferred.Count != 0)
+            __state = Stopwatch.GetTimestamp();
     }
 
     private static void AfterSweep(LoadoutManager._UnloadSweep_d__69 __instance, long __state, Exception __exception)
