@@ -20,6 +20,7 @@ internal static class PrivateCoop
     private const string MemberFlag = "clearsights_build";
     private const string ReadyFlag = "clearsights_ready";
     private static ConfigEntry<bool> enabled;
+    private static ConfigEntry<bool> allLobbies;
     private static ManualLogSource log;
     private static string manifest;
     private static ELobbyType requestedType = ELobbyType.k_ELobbyTypePublic;
@@ -32,9 +33,10 @@ internal static class PrivateCoop
     private static float verifiedUntil;
     private static bool failed;
 
-    internal static void Install(Harmony harmony, ConfigEntry<bool> optIn, ManualLogSource logger)
+    internal static void Install(Harmony harmony, ConfigEntry<bool> optIn, ConfigEntry<bool> multiplayer, ManualLogSource logger)
     {
         enabled = optIn;
+        allLobbies = multiplayer;
         log = logger;
         harmony.Patch(AccessTools.DeclaredMethod(typeof(SteamLobby), "Update"),
             postfix: new HarmonyMethod(typeof(PrivateCoop), nameof(Refresh)));
@@ -53,6 +55,8 @@ internal static class PrivateCoop
         if (network != null && network.OfflineTransport != null && Transport.active == network.OfflineTransport &&
             (lobby == null || !lobby.lobbyID.IsValid() || lobby.HostingSolo))
             return true;
+        if (allLobbies.Value)
+            return NetworkClient.isConnected && lobby != null && lobby.lobbyID.IsValid();
         return enabled.Value && Time.realtimeSinceStartup < verifiedUntil &&
             lobby != null && lobby.lobbyID == verifiedLobby && IsCoop() &&
             (!NetworkServer.active || IsRestricted(lobby.lobbyType));
@@ -91,7 +95,8 @@ internal static class PrivateCoop
 
     private static void Refresh(SteamLobby __instance)
     {
-        if (failed || (!enabled.Value && advertisedLobby == default && participatingLobby == default))
+        bool verify = enabled.Value && !allLobbies.Value;
+        if (failed || (!verify && advertisedLobby == default && participatingLobby == default))
             return;
         float now = Time.realtimeSinceStartup;
         if (now < nextCheck)
@@ -117,7 +122,7 @@ internal static class PrivateCoop
             if (!owner.IsValid())
                 return;
             bool hosting = owner == self && NetworkServer.active;
-            bool authorize = hosting && enabled.Value && restrictedLobby == lobby && IsRestricted(__instance.lobbyType);
+            bool authorize = hosting && verify && restrictedLobby == lobby && IsRestricted(__instance.lobbyType);
             string hostFlag = SteamMatchmaking.GetLobbyData(lobby, LobbyFlag) ?? "";
             string ownerPrefix = owner + ":";
             string expected = ownerPrefix + hostStamp;
@@ -134,7 +139,7 @@ internal static class PrivateCoop
                 if (SteamMatchmaking.DeleteLobbyData(lobby, LobbyFlag))
                     advertisedLobby = default;
             }
-            if (!enabled.Value || !hostFlag.StartsWith(ownerPrefix, StringComparison.Ordinal) || (hosting && !authorize))
+            if (!verify || !hostFlag.StartsWith(ownerPrefix, StringComparison.Ordinal) || (hosting && !authorize))
             {
                 if (participatingLobby == lobby)
                     SteamMatchmaking.SetLobbyMemberData(lobby, MemberFlag, "");

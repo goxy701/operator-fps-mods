@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "OPERATOR Flat Scopes", "0.6.26")]
+[BepInPlugin(Id, "Clear Sights", "0.6.27")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -90,6 +90,8 @@ public sealed class FlatScopesPlugin : BasePlugin
             "Use the shared body opacity for mounted optics and their supports while holding a weapon outside ADS.");
         var privateCoop = Config.Bind("Scopes", "PrivateCoop", false,
             "Allow Clear Sights in a private or friends-only PvE lobby after every player opts in and matches the same installed mods.");
+        var allLobbies = Config.Bind("Scopes", "AllLobbies", false,
+            "Enable local optics in public and private multiplayer. Confirm everyone uses the same mods yourself. Overrides PrivateCoop.");
         var sightOpacity = Config.Bind("Scopes", "UnmagnifiedOpacity", 60, new ConfigDescription(
             "Shared body opacity for held optics, translucent sights, magnifiers, and picture-in-picture scope housings.",
             new AcceptableValueRange<int>(1, 100)));
@@ -109,8 +111,8 @@ public sealed class FlatScopesPlugin : BasePlugin
             RenderPipelineManager.beginContextRendering += beginRender;
             RenderPipelineManager.endContextRendering += endRender;
             UnmagnifiedSightModels.Install(harmony, sightModels, fadeHeld, sightOpacity, Log);
-            PrivateCoop.Install(harmony, privateCoop, Log);
-            ScopeSettingsMenu.Install(harmony, enabled, sightModels, fadeHeld, sightOpacity, privateCoop, Log);
+            PrivateCoop.Install(harmony, privateCoop, allLobbies, Log);
+            ScopeSettingsMenu.Install(harmony, enabled, sightModels, fadeHeld, sightOpacity, privateCoop, allLobbies, Log);
         }
         catch
         {
@@ -118,7 +120,7 @@ public sealed class FlatScopesPlugin : BasePlugin
             throw;
         }
 
-        Log.LogInfo($"Clear Sights ready. Full-screen zoom {enabled.Value}, private co-op opt-in {privateCoop.Value}.");
+        Log.LogInfo($"Clear Sights ready. Full-screen zoom {enabled.Value}, private co-op {privateCoop.Value}, all lobbies {allLobbies.Value}.");
     }
 
     public override bool Unload()
@@ -242,10 +244,8 @@ public sealed class FlatScopesPlugin : BasePlugin
                 SuppressRenderer(native);
             return;
         }
-        if (input.ScopeCamera?.ScopeSpecification is not { } spec)
-            return;
-        // Keep the unmagnified mark's size independent of the full-screen calibration.
-        reticleHeight = main.pixelHeight * 0.085f / Mathf.Max(1f, spec.MagnificationMax);
+        // Match the native 1x HS510c ring (~36 px at 1080p), independent of the folded magnifier.
+        reticleHeight = main.pixelHeight * 0.09f;
         EnsureReticle();
         if (TryDrawReticle(preparedArtwork, main, front.SightForward, front.MarkerUp,
             ReflexReticleOverlay.Opacity(preparedReticle), 0f))

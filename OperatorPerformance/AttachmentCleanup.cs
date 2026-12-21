@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace OperatorPerformance;
 
-[BepInPlugin(Id, "OPERATOR Performance", "0.3.6")]
+[BepInPlugin(Id, "Performance for OPERATOR", "0.3.7")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class AttachmentCleanup : BasePlugin
 {
@@ -29,11 +29,11 @@ public sealed class AttachmentCleanup : BasePlugin
             InstallCleanup();
 
         if (Config.Bind("Interface", "SkipHiddenMenuClipping", true,
-                "Skip clipping for the disabled PlayMenu canvas in offline play and disconnected menus.").Value)
+                "Skip clipping for the local disabled PlayMenu canvas in all sessions.").Value)
             HiddenMenuClipping.Install(harmony, Log);
 
         if (Config.Bind("Picture in picture", "FitScopeRenderTarget", true,
-                "Use a smaller native-format target for small conventional PiP lenses in offline play.").Value)
+                "Use a smaller native-format target for small conventional PiP lenses on your active weapon in all sessions.").Value)
             PipRenderTarget.Install(harmony, Log);
     }
 

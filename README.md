@@ -1,11 +1,11 @@
-# OPERATOR FPS Mods
+# FPS Mods for OPERATOR
 
-Two independent BepInEx plugins for OPERATOR on Windows. Use either plugin on its own or install both.
+Two unofficial, independent BepInEx plugins for OPERATOR on Windows. Use either plugin on its own or install both.
 
 | Plugin | What it changes |
 | --- | --- |
-| [Clear Sights 0.6.26](OperatorFlatScopes/) | Choose full-screen magnification or picture-in-picture (PiP). Adjust sight housings, mounts and held opacity in **Settings → Player → Clear Sights**. |
-| [OPERATOR Performance 0.3.6](OperatorPerformance/) | Spreads attachment cleanup across offline sweeps, skips clipping work on a hidden menu and sizes eligible PiP render targets to the lens. |
+| [Clear Sights 0.6.27](OperatorFlatScopes/) | Choose full-screen magnification or picture-in-picture (PiP). Adjust sight housings, mounts and held opacity in **Settings → Player → Clear Sights**. |
+| [Performance for OPERATOR 0.3.7](OperatorPerformance/) | Spreads attachment cleanup across offline sweeps, skips clipping work on a hidden menu and sizes eligible PiP render targets to the lens. |
 
 ## Install
 
@@ -18,7 +18,9 @@ The tested environment used Steam build **27546200**, BepInEx build 794 and the 
 
 ## Sessions and tradeoffs
 
-Use Lone Wolf to try the mods. Clear Sights also supports private or friends-only PvE when every player opts in and the loaded plugins match. A public lobby or a mismatch returns the optics to the game. The performance changes target offline play and disconnected menus. See the [OPERATOR mod policy](https://vectorinteractive.com/operator/mod-policy/).
+Use **Settings → Player → Clear Sights → Multiplayer optics** to choose **Off**, **Private co-op** (automatic plugin check) or **All lobbies** (public and private, manual confirmation). In multiplayer, [Vector Interactive’s mod policy](https://vectorinteractive.com/operator/mod-policy/) calls for everyone to use the same mods. Check with the group before playing and when the roster changes. The game controls admission and modded-client status.
+
+The performance plugin can optimize the local hidden menu and eligible local PiP lenses online. Attachment cleanup runs only offline. The Multiplayer optics selector applies only to Clear Sights.
 
 Full-screen zoom magnifies the entire scene, so you lose the separate unmagnified periphery. The reticle follows the live sight and uses the game’s artwork. The apparent spacing of reticle marks can change with zoom. Special displays and NVG imagery use the native view. Performance varies by scene and hardware.
 

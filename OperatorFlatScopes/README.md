@@ -1,8 +1,8 @@
-# OPERATOR Flat Scopes
+# Clear Sights for OPERATOR
 
 In OPERATOR, open **Settings → Player → Clear Sights** to switch between full-screen magnified view and PiP. The setting takes effect on the next scoped frame and saves to the mod's config.
 
-**Settings → Player → Clear Sights** groups magnified view, ADS appearance, held fade, shared opacity, and private co-op support.
+**Settings → Player → Clear Sights** groups magnified view, ADS appearance, held fade, shared opacity, and multiplayer optics.
 
 - **Stock** uses the original game appearance while aiming.
 - **Translucent** applies the slider to the selected sight and dedicated supports, folded magnifiers, and picture-in-picture scope casings. The slider defaults to **60% opacity**.
@@ -20,6 +20,12 @@ The main camera starts from the game’s current ADS FOV. Full-screen prisms and
 
 Thermal and digital scopes, night-vision modes, and unsupported scopes retain their stock view. With a supported flip magnifier in full-screen mode, the stowed front sight also uses its original artwork, live brightness, and unmagnified scale. With head-mounted night vision, Clear Sights uses the selected body appearance while the game draws the NVG reticle and the PiP image. The game still controls scope magnification, sensitivity, inputs and zeroing. The mod addresses the cost of rendering an optic, independent of first-visit map stalls.
 
-## Host private co-op
+## Multiplayer optics
 
-Everyone needs the same installed BepInEx plugin files. Turn on **Settings → Player → Clear Sights → Private co-op lobbies** on each PC and host a friends-only or private PvE lobby. Clear Sights activates when the Steam lobby members report matching plugin files and the host confirms the roster. Public visibility, opting out, or a mod mismatch returns the optics to OPERATOR’s stock presentation. [OPERATOR Mod Policy](https://vectorinteractive.com/operator/mod-policy/)
+Open **Settings → Player → Clear Sights → Multiplayer optics**. Lone Wolf works in every mode.
+
+- **Off** keeps the game's optics in multiplayer. This is the default on a fresh install.
+- **Private co-op** retains the previous opt-in behavior. In private or friends-only PvE, the host and all players must select this mode and have matching BepInEx plugin files. This mode compares plugin hashes via Steam lobby metadata.
+- **All lobbies** allows local rendering as host or guest in public and private Steam lobbies. You must check that everyone uses the same mods yourself, including after new players join. This mode does not advertise a plugin list or verify other players automatically.
+
+The [OPERATOR Mod Policy](https://vectorinteractive.com/operator/mod-policy/) applies to multiplayer. The mod leaves the game's connection rules and modded-client identification intact.

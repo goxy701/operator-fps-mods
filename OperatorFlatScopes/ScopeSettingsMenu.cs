@@ -19,7 +19,7 @@ internal static class ScopeSettingsMenu
     private const string Label = "Magnified view";
     private const string ModelLabel = "Optic appearance";
     private const string HeldLabel = "Fade optics while held";
-    private const string CoOpLabel = "Private co-op lobbies";
+    private const string CoOpLabel = "Multiplayer optics";
     private const string OpacityLabel = "Optic body opacity (%)";
     private const string Section = "Clear Sights";
     private static readonly Dictionary<int, (CustomDropdown Clear, CustomDropdown Models, CustomDropdown Held, Slider Opacity, CustomDropdown CoOp)> controls = new();
@@ -28,18 +28,21 @@ internal static class ScopeSettingsMenu
     private static ConfigEntry<bool> fadeHeld;
     private static ConfigEntry<int> opacity;
     private static ConfigEntry<bool> privateCoop;
+    private static ConfigEntry<bool> allLobbies;
+    private static int MultiplayerChoice => allLobbies.Value ? 2 : privateCoop.Value ? 1 : 0;
     private static ManualLogSource log;
     private static bool applying;
     private static bool failed;
 
     internal static void Install(Harmony harmony, ConfigEntry<bool> setting, ConfigEntry<SightModelAppearance> appearance,
-        ConfigEntry<bool> held, ConfigEntry<int> modelOpacity, ConfigEntry<bool> coOp, ManualLogSource logger)
+        ConfigEntry<bool> held, ConfigEntry<int> modelOpacity, ConfigEntry<bool> coOp, ConfigEntry<bool> multiplayer, ManualLogSource logger)
     {
         enabled = setting;
         models = appearance;
         fadeHeld = held;
         opacity = modelOpacity;
         privateCoop = coOp;
+        allLobbies = multiplayer;
         log = logger;
         var method = AccessTools.Method(typeof(PlayMenu), nameof(PlayMenu.OpenSubmenu));
         if (method == null)
@@ -78,7 +81,7 @@ internal static class ScopeSettingsMenu
             PauseMenuScreen.RowHelp[Label] = "Choose the stock scope image or full-screen zoom for supported scopes.";
             PauseMenuScreen.RowHelp[ModelLabel] = "Translucent fades optic bodies. Hidden also removes the unmagnified sight body while keeping its reticle during aim.";
             PauseMenuScreen.RowHelp[HeldLabel] = "Fades mounted optic bodies and supports while holding the weapon outside ADS.";
-            PauseMenuScreen.RowHelp[CoOpLabel] = "Allow Clear Sights in co-op after the host closes joining and everyone enables the same installed mods.";
+            PauseMenuScreen.RowHelp[CoOpLabel] = "Private co-op checks matching mods automatically. All lobbies includes public games. Confirm everyone uses the same mods yourself.";
             PauseMenuScreen.RowHelp[OpacityLabel] = "Sets the shared body opacity for held optics, translucent sights, magnifiers, and picture-in-picture housings.";
         }
     }
@@ -111,8 +114,8 @@ internal static class ScopeSettingsMenu
             heldControl = AddDropdown(menu, template, HeldLabel, FindRow(modelControl, ModelLabel), fadeHeld.Value ? 1 : 0,
                 SetHeld, "Off", "On");
             opacityControl = AddOpacitySlider(FindRow(heldControl, HeldLabel));
-            coopControl = AddDropdown(menu, template, CoOpLabel, FindRow(opacityControl, OpacityLabel), privateCoop.Value ? 1 : 0,
-                SetCoop, "Off", "On");
+            coopControl = AddDropdown(menu, template, CoOpLabel, FindRow(opacityControl, OpacityLabel), MultiplayerChoice,
+                SetCoop, "Off", "Private co-op", "All lobbies");
             controls[menuId] = (control, modelControl, heldControl, opacityControl, coopControl);
             log.LogInfo("Clear Sights controls added to Player settings.");
         }
@@ -215,9 +218,10 @@ internal static class ScopeSettingsMenu
 
     private static void SetCoop(int option)
     {
-        if (applying || option is < 0 or > 1)
+        if (applying || option is < 0 or > 2)
             return;
         privateCoop.Value = option == 1;
+        allLobbies.Value = option == 2;
         SyncControls();
     }
 
@@ -231,7 +235,7 @@ internal static class ScopeSettingsMenu
                 SyncDropdown(rows.Clear, enabled.Value ? 1 : 0);
                 SyncDropdown(rows.Models, (int)models.Value);
                 SyncDropdown(rows.Held, fadeHeld.Value ? 1 : 0);
-                SyncDropdown(rows.CoOp, privateCoop.Value ? 1 : 0);
+                SyncDropdown(rows.CoOp, MultiplayerChoice);
             }
         }
         finally

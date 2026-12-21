@@ -1,6 +1,5 @@
 using BepInEx.Logging;
 using HarmonyLib;
-using Mirror;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -22,7 +21,7 @@ internal static class HiddenMenuClipping
         }
 
         harmony.Patch(method, prefix: new HarmonyMethod(typeof(HiddenMenuClipping), nameof(BeforeClipping)));
-        log.LogInfo("Hidden menu clipping optimization ready for disconnected menus and offline play.");
+        log.LogInfo("Hidden menu clipping optimization ready.");
     }
 
     private static bool BeforeClipping(RectMask2D __instance)
@@ -33,9 +32,6 @@ internal static class HiddenMenuClipping
 
         Canvas canvas = __instance.Canvas;
         if (canvas == null || canvas.isActiveAndEnabled || canvas.name != "MainCanvas")
-            return true;
-
-        if ((NetworkClient.active || NetworkServer.active) && !AttachmentCleanup.IsOfflineSession())
             return true;
 
         Transform parent = canvas.transform.parent;

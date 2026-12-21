@@ -80,7 +80,8 @@ internal static class PipRenderTarget
         var sight = __instance.ads;
         var player = __instance.PlayerNetworking;
         if (sight == null || sight.ClipOn != null ||
-            player == null || !player.isOwned || player.nvgsOn || !AttachmentCleanup.IsOfflineSession())
+            player == null || !player.isOwned || player.nvgsOn ||
+            __instance.Weapon == null || player.c_activeWeapon != __instance.Weapon)
             return;
 
         var scope = __instance.ScopeCamera;
