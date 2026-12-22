@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.31")]
+[BepInPlugin(Id, "Clear Sights", "0.6.32")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -35,6 +35,9 @@ public sealed class FlatScopesPlugin : BasePlugin
     private static int aimingFrame = -1;
     private static bool aimingUsesRelay;
     private static int appliedFrame = -1;
+    private static Renderer framedLens;
+    private static int sensorFrame = -1;
+    private static float sensorFov, sensorAspect;
     private static bool failed;
 
     private static Camera viewCamera;
@@ -429,19 +432,29 @@ public sealed class FlatScopesPlugin : BasePlugin
     private static void FrameSensor(Camera main, Renderer lens, Weapon weapon, bool thermal)
     {
         var ads = weapon.ADS_Fixed;
-        if (ads.CurrentAdsAmount < 0.98f || ads.ads != aiming.ads || !aiming.camEnabled ||
+        bool tracking = framedLens == lens && sensorFrame == Time.frameCount - 1 && sensorAspect == main.aspect;
+        if (ads.CurrentAdsAmount < (tracking ? 0.90f : 0.98f) || ads.ads != aiming.ads || !aiming.camEnabled ||
             !lens.gameObject.activeInHierarchy || lens.forceRenderingOff)
             return;
 
         var view = main.worldToCameraMatrix;
         Vector3 center = view.MultiplyPoint3x4(lens.bounds.center);
-        if (center.z >= -main.nearClipPlane || Vector3.Dot(center.normalized, Vector3.back) < 0.985f ||
-            Vector3.Dot(main.transform.forward, aiming.ads.SightForward) < 0.96f)
+        if (center.z >= -main.nearClipPlane || Vector3.Dot(center.normalized, Vector3.back) < (tracking ? 0.96f : 0.985f) ||
+            Vector3.Dot(main.transform.forward, aiming.ads.SightForward) < (tracking ? 0.93f : 0.96f))
             return;
-        float height = ScopeFOVHelper.GetRendererViewportHeight(main, lens);
-        float fov = ScopeProjection.SensorFov(main.fieldOfView, main.aspect, height, thermal);
-        if (!float.IsFinite(fov) || fov >= main.fieldOfView)
-            return;
+        if (!tracking)
+        {
+            // World-axis bounds grow as the rifle turns. Measure the actual lens once per ADS.
+            float diameter = lens.localToWorldMatrix.MultiplyVector(Vector3.up * lens.localBounds.size.y).magnitude;
+            float height = diameter / (2f * center.magnitude * Mathf.Tan(main.fieldOfView * Mathf.Deg2Rad * 0.5f));
+            float fov = ScopeProjection.SensorFov(main.fieldOfView, main.aspect, height, thermal);
+            if (!float.IsFinite(fov) || fov >= main.fieldOfView)
+                return;
+            sensorFov = fov;
+            sensorAspect = main.aspect;
+            framedLens = lens;
+        }
+        sensorFrame = Time.frameCount;
 
         // Enlarge the finished lens, including its shader and live sensor feed. The secondary
         // camera already applies the selected power, so do not multiply it into this FOV.
@@ -453,7 +466,7 @@ public sealed class FlatScopesPlugin : BasePlugin
         restoreCustomView = view != Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * main.transform.worldToLocalMatrix;
         if (reticleCanvas != null)
             reticleCanvas.enabled = false;
-        main.fieldOfView = fov;
+        main.fieldOfView = sensorFov;
         main.worldToCameraMatrix = Matrix4x4.Rotate(Quaternion.FromToRotation(center, Vector3.back)) * view;
         appliedFrame = Time.frameCount;
     }
@@ -568,6 +581,8 @@ public sealed class FlatScopesPlugin : BasePlugin
 
     internal static void InvalidateAttachments(WeaponAttachmentRoot root)
     {
+        if (framedLens != null && framedLens.transform.IsChildOf(root.transform))
+            framedLens = null;
         if (cachedWeapon != null && root.transform.IsChildOf(cachedWeapon.transform))
         {
             cachedSightFrame = -1;
@@ -847,6 +862,7 @@ public sealed class FlatScopesPlugin : BasePlugin
         {
             try
             {
+                UnmagnifiedSightModels.CheckLensPose();
                 UnmagnifiedSightModels.CheckReflexPose(main);
                 if (!failed && enabled.Value)
                     DrawUnmagnifiedRelay(main);
@@ -900,7 +916,7 @@ public sealed class FlatScopesPlugin : BasePlugin
         suppressionFrame = -1;
     }
 
-    private static void SuppressRenderer(Renderer renderer)
+    internal static void SuppressRenderer(Renderer renderer)
     {
         if (renderer.forceRenderingOff)
             return;

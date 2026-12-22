@@ -37,7 +37,7 @@ internal static class UnmagnifiedSightModels
     private static Material reticleWithClearGlass;
     private static Color originalGlassTint;
     private static Il2CppArrayBase<ScopeInputSetter> scopes;
-    private static readonly HashSet<ScopeInputSetter> nativeDisplayScopes = new();
+    private static WeaponBase scopeWeapon;
     private static ScopeController cachedPip;
     private static WeaponBase heldWeapon;
     private static WeaponAttachmentRoot heldRoot;
@@ -47,7 +47,6 @@ internal static class UnmagnifiedSightModels
     private static readonly List<MeshState> pipMeshes = new();
     private static readonly List<MeshState> heldMeshes = new();
     private static readonly List<MeshState> rearMeshes = new();
-    private static readonly List<ScopeInputSetter> heldScopes = new();
     private static readonly List<Renderer> hidden = new();
     private static readonly List<MeshState> faded = new();
     private static readonly HashSet<Renderer> fadedRenderers = new();
@@ -145,6 +144,8 @@ internal static class UnmagnifiedSightModels
     private static void InvalidateAttachments(WeaponAttachmentRoot __instance)
     {
         NativeScopeDisplay.Invalidate(__instance);
+        if (scopeWeapon != null && __instance.transform.IsChildOf(scopeWeapon.transform))
+            scopeWeapon = null;
         FlatScopesPlugin.InvalidateAttachments(__instance);
         if (__instance == heldRoot)
             heldWeapon = null;
@@ -161,16 +162,11 @@ internal static class UnmagnifiedSightModels
             heldWeapon = weapon;
             heldRoot = weapon.GetComponentInChildren<WeaponAttachmentRoot>(true);
             heldMeshes.Clear();
-            heldScopes.Clear();
             var root = weapon.transform;
             var reticles = FindReticles(weapon);
-            foreach (var input in weapon.GetComponentsInChildren<ScopeInputSetter>(true))
+            foreach (var input in GetScopes(weapon))
                 if (input?.ScopeCamera?.LensRenderer != null)
-                {
                     reticles.Add(input.ScopeCamera.LensRenderer);
-                    if (CanHideIdleProjection(input, root))
-                        heldScopes.Add(input);
-                }
 
             var visited = new HashSet<Renderer>();
             foreach (var part in weapon.GetComponentsInChildren<WeaponAttachment>(true))
@@ -183,9 +179,6 @@ internal static class UnmagnifiedSightModels
             }
         }
         RenderTranslucentCasings(heldMeshes, selectedOpacity);
-        foreach (var input in heldScopes)
-            if (!HasScopeImage(input))
-                HideIdleProjection(input);
     }
 
     private static void DuringWeaponSwitch(Weapon __instance)
@@ -229,12 +222,13 @@ internal static class UnmagnifiedSightModels
             if (!transitioning)
             {
                 ScopeInputSetter activeScope = null;
-                foreach (var scope in scopes)
+                foreach (var scope in GetScopes(weapon))
                 {
-                    if (sight.ClipOn == null && !nativeDisplayScopes.Contains(scope) && !HasScopeImage(scope))
-                        HideIdleProjection(scope);
-                    if (activeScope == null && HasScopeImage(scope) && (scope.ads == sight || scope.MagnifierInView()))
+                    if (HasScopeImage(scope) && (scope.ads == sight || scope.MagnifierInView()))
+                    {
                         activeScope = scope;
+                        break;
+                    }
                 }
                 if (activeScope != null)
                 {
@@ -303,18 +297,38 @@ internal static class UnmagnifiedSightModels
     private static bool HasScopeImage(ScopeInputSetter input) =>
         input != null && input.isActiveAndEnabled && input.camEnabled && input.ScopeCamera?.effectActive == true;
 
-    private static bool CanHideIdleProjection(ScopeInputSetter input, Transform root) =>
-        input != null && input.ScopeCamera?.ScopeSpecification is { } specification &&
-        !ScopeProjection.UsesStockDisplay(specification.name) &&
-        FlatScopesPlugin.FindOptic(input, root)?.IsNVGOptic != true;
-
-    private static void HideIdleProjection(ScopeInputSetter input)
+    private static Il2CppArrayBase<ScopeInputSetter> GetScopes(WeaponBase weapon)
     {
-        if (input == null || input.ads?.ClipOn != null)
+        if (scopeWeapon != weapon)
+        {
+            scopes = weapon.GetComponentsInChildren<ScopeInputSetter>(true);
+            scopeWeapon = weapon;
+        }
+        return scopes;
+    }
+
+    internal static void CheckLensPose()
+    {
+        if (failed || currentFrame != Time.frameCount || current == null || current.weapon == null ||
+            current.playerNetworking?.c_activeWeapon != current.weapon || opacity.Value >= 100 ||
+            !PrivateCoop.AllowsOptics())
             return;
-        // The inactive projection can draw an opaque disk through a clear housing.
-        if (HideForRender(input.ScopeCamera?.LensRenderer))
-            presentationFrame = Time.frameCount;
+        bool aiming = current.IsAiming;
+        if (!fadeHeld.Value && (!aiming || setting.Value == SightModelAppearance.Stock))
+            return;
+
+        // Test the final pose after the scope controller has updated. Its camera can start
+        // before the lens reaches the eye. Leave it running behind the clear housing.
+        bool seated = aiming && current.CurrentAdsAmount >= 0.98f && current.ads?.IsInADS == true;
+        foreach (var input in GetScopes(current.weapon))
+        {
+            if (input == null || input.ScopeCamera?.LensRenderer is not { } lens || lens == null ||
+                !lens.enabled || !lens.gameObject.activeInHierarchy)
+                continue;
+            if (seated && HasScopeImage(input) && input.ScopeCamera.DualRenderCamera?.targetTexture != null)
+                continue;
+            FlatScopesPlugin.SuppressRenderer(lens);
+        }
     }
 
     private static int GetOpacity()
@@ -449,17 +463,13 @@ internal static class UnmagnifiedSightModels
         meshes.Clear();
         pipMeshes.Clear();
         cachedPip = null;
-        scopes = weapon.GetComponentsInChildren<ScopeInputSetter>(true);
+        GetScopes(weapon);
         var root = weapon.transform;
         var parts = weapon.GetComponentsInChildren<WeaponAttachment>(true);
         rearMeshes.Clear();
         foreach (var part in parts)
             if (IsRearIron(part))
                 AddRearMeshes(part, root, rearMeshes);
-        nativeDisplayScopes.Clear();
-        foreach (var input in scopes)
-            if (!CanHideIdleProjection(input, root))
-                nativeDisplayScopes.Add(input);
         var optic = FlatScopesPlugin.FindOptic(sight, root);
         var attachment = FlatScopesPlugin.FindMount(sight.transform, root);
         if (optic?.IsNVGOptic == true || attachment == null)
@@ -678,8 +688,8 @@ internal static class UnmagnifiedSightModels
         pipMeshes.Clear();
         heldMeshes.Clear();
         rearMeshes.Clear();
-        heldScopes.Clear();
-        nativeDisplayScopes.Clear();
+        scopes = null;
+        scopeWeapon = null;
         heldWeapon = null;
         heldRoot = null;
         cachedPip = null;
