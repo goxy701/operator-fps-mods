@@ -17,15 +17,6 @@ public static class ScopeProjection
             radiansPerHalfDegree);
     }
 
-    internal static float SensorFov(float stock, float aspect, float lensHeight, bool thermal)
-    {
-        if (!(aspect > 0f && lensHeight >= 0.05f && lensHeight <= 2.5f))
-            return float.NaN;
-        // A circular lens must cover the screen diagonal. Allow room for the REAP's dark edge.
-        float diameter = MathF.Sqrt(1f + aspect * aspect) * (thermal ? 1.15f : 1.05f);
-        return MagnifiedFov(stock, diameter / lensHeight);
-    }
-
     public static bool UsesStockDisplay(string opticName) =>
         string.IsNullOrWhiteSpace(opticName) ||
         opticName.Contains("REAP", StringComparison.OrdinalIgnoreCase) ||

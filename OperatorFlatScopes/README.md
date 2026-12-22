@@ -34,6 +34,6 @@ The [OPERATOR Mod Policy](https://vectorinteractive.com/operator/mod-policy/) ap
 
 ## Special optics
 
-Use the existing full-screen setting to enlarge the live REAP-IR or PVS-30 lens after aiming settles. The game still renders the sensor camera and its reticle and controls optical zoom. Filling a widescreen display crops the outer lens and costs more than ordinary single-camera zoom. Switch back to PiP for the complete lens. Head-mounted goggles keep their normal view.
+The REAP-IR thermal scope and PVS-30 night-vision clip-on always use native picture-in-picture, including when full-screen zoom is selected. The game controls their magnification, field of view and reticle.
 
 Housing opacity and held fade still apply to the casings. The performance plugin leaves the sensor render target at native resolution.

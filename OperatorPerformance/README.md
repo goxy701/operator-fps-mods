@@ -1,6 +1,6 @@
 # Performance for OPERATOR
 
-Unofficial BepInEx mod, version 0.3.10. Tested with Steam build 27546200. The game’s offline attachment sweep still performs its original reference checks. The plugin skips deadline scans during missions, when the stock sweep cannot release assets. In the operation room or menu it leaves banks of eight or fewer entries to the game. The game controls the timing of the next sweep. Large release batches can temporarily keep up to 24 expired attachments resident until the next sweep.
+Unofficial BepInEx mod, version 0.3.12. Tested with Steam build 27546200. The game’s offline attachment sweep still performs its original reference checks. The plugin skips deadline scans during missions, when the stock sweep cannot release assets. In the operation room or menu it leaves banks of eight or fewer entries to the game. The game controls the timing of the next sweep. Large release batches can temporarily keep up to 24 expired attachments resident until the next sweep.
 
 The local character's gear normally follows the animation solver and gets an additional placement pass in LateUpdate. The plugin skips that pass when the same solver has already updated the equipment this frame. It keeps the original solver and arm clearance updates. After an attachment changes or the solver misses a frame, the normal placement runs. Set **SkipDuplicateGearPlacement = false** under **Equipment** in the performance config and restart if gear appears to lag behind the character.
 

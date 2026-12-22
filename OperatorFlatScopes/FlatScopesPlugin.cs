@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.32")]
+[BepInPlugin(Id, "Clear Sights", "0.6.33")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -35,9 +35,6 @@ public sealed class FlatScopesPlugin : BasePlugin
     private static int aimingFrame = -1;
     private static bool aimingUsesRelay;
     private static int appliedFrame = -1;
-    private static Renderer framedLens;
-    private static int sensorFrame = -1;
-    private static float sensorFov, sensorAspect;
     private static bool failed;
 
     private static Camera viewCamera;
@@ -156,7 +153,8 @@ public sealed class FlatScopesPlugin : BasePlugin
             PlayerNetworking player = __instance.PlayerNetworking;
             Weapon weapon = __instance.Weapon;
             if (sight == null || player == null || !player.isOwned || weapon == null ||
-                player.c_activeWeapon != weapon)
+                player.c_activeWeapon != weapon || NativeScopeDisplay.Required(weapon, sight) ||
+                weapon.ADS_Fixed?.ads?.ClipOn != null || __instance.NVGScopeObjectiveLens != null)
                 return;
 
             bool magnifier = sight.Flip?.IsMagnifier == true;
@@ -276,21 +274,13 @@ public sealed class FlatScopesPlugin : BasePlugin
                 lens == null || !lens.enabled || optic == null ||
                 weapon == null || !weapon.isOwned || !CanDrawMagnifiedView(weapon, aiming.PlayerNetworking) ||
                 !MagnifierSettled(aiming.ads) ||
-                !__instance.effectActive ||
+                !__instance.effectActive || optic.MagnificationMax <= 1 ||
                 main.orthographic || main.targetTexture != null)
                 return;
 
-            if (aiming.PlayerNetworking.nvgsOn)
-                return;
-            bool thermal = optic.name.Contains("REAP", StringComparison.OrdinalIgnoreCase) ||
-                optic.name.Contains("thermal", StringComparison.OrdinalIgnoreCase);
-            if (thermal || aiming.ads?.ClipOn != null || weapon.ADS_Fixed?.ads?.ClipOn != null ||
-                aiming.NVGScopeObjectiveLens != null || optic.name.Contains("PVS", StringComparison.OrdinalIgnoreCase))
-            {
-                FrameSensor(main, lens, weapon, thermal);
-                return;
-            }
-            if (optic.MagnificationMax <= 1 || ScopeProjection.UsesStockDisplay(optic.name))
+            if (ScopeProjection.UsesStockDisplay(optic.name) || aiming.PlayerNetworking.nvgsOn ||
+                aiming.NVGScopeObjectiveLens != null || aiming.ads?.ClipOn != null ||
+                NativeScopeDisplay.Required(weapon, weapon.ADS_Fixed?.ads))
             {
                 LogStockOptic(optic);
                 return;
@@ -429,48 +419,6 @@ public sealed class FlatScopesPlugin : BasePlugin
         }
     }
 
-    private static void FrameSensor(Camera main, Renderer lens, Weapon weapon, bool thermal)
-    {
-        var ads = weapon.ADS_Fixed;
-        bool tracking = framedLens == lens && sensorFrame == Time.frameCount - 1 && sensorAspect == main.aspect;
-        if (ads.CurrentAdsAmount < (tracking ? 0.90f : 0.98f) || ads.ads != aiming.ads || !aiming.camEnabled ||
-            !lens.gameObject.activeInHierarchy || lens.forceRenderingOff)
-            return;
-
-        var view = main.worldToCameraMatrix;
-        Vector3 center = view.MultiplyPoint3x4(lens.bounds.center);
-        if (center.z >= -main.nearClipPlane || Vector3.Dot(center.normalized, Vector3.back) < (tracking ? 0.96f : 0.985f) ||
-            Vector3.Dot(main.transform.forward, aiming.ads.SightForward) < (tracking ? 0.93f : 0.96f))
-            return;
-        if (!tracking)
-        {
-            // World-axis bounds grow as the rifle turns. Measure the actual lens once per ADS.
-            float diameter = lens.localToWorldMatrix.MultiplyVector(Vector3.up * lens.localBounds.size.y).magnitude;
-            float height = diameter / (2f * center.magnitude * Mathf.Tan(main.fieldOfView * Mathf.Deg2Rad * 0.5f));
-            float fov = ScopeProjection.SensorFov(main.fieldOfView, main.aspect, height, thermal);
-            if (!float.IsFinite(fov) || fov >= main.fieldOfView)
-                return;
-            sensorFov = fov;
-            sensorAspect = main.aspect;
-            framedLens = lens;
-        }
-        sensorFrame = Time.frameCount;
-
-        // Enlarge the finished lens, including its shader and live sensor feed. The secondary
-        // camera already applies the selected power, so do not multiply it into this FOV.
-        RestoreCamera();
-        viewCamera = main;
-        originalFov = main.fieldOfView;
-        originalLocalPosition = main.transform.localPosition;
-        originalView = view;
-        restoreCustomView = view != Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * main.transform.worldToLocalMatrix;
-        if (reticleCanvas != null)
-            reticleCanvas.enabled = false;
-        main.fieldOfView = sensorFov;
-        main.worldToCameraMatrix = Matrix4x4.Rotate(Quaternion.FromToRotation(center, Vector3.back)) * view;
-        appliedFrame = Time.frameCount;
-    }
-
     internal static bool ReflexInView(ADSFixed ads, Transform eye, HWSReticleBrightness front)
     {
         if (ads == null || eye == null || front == null || front.cADS == null || front.ReticleRenderer == null)
@@ -581,8 +529,6 @@ public sealed class FlatScopesPlugin : BasePlugin
 
     internal static void InvalidateAttachments(WeaponAttachmentRoot root)
     {
-        if (framedLens != null && framedLens.transform.IsChildOf(root.transform))
-            framedLens = null;
         if (cachedWeapon != null && root.transform.IsChildOf(cachedWeapon.transform))
         {
             cachedSightFrame = -1;
