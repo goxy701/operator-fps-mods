@@ -107,12 +107,6 @@ internal static class UnmagnifiedSightModels
             return;
 
         var sight = current.ads;
-        if (NativeScopeDisplay.Required(weapon, sight))
-        {
-            lastAimedSight = null;
-            Restore();
-            return;
-        }
         bool aiming = current.IsAiming || ((current._keyboardAimIntent || current._controllerAimHeld) &&
             current.CurrentAdsAmount > 0.01f);
         if (aiming)
@@ -211,7 +205,7 @@ internal static class UnmagnifiedSightModels
         Restore();
         try
         {
-            if (!PrivateCoop.AllowsOptics() || sight == null || NativeScopeDisplay.Required(weapon, sight))
+            if (!PrivateCoop.AllowsOptics() || sight == null)
                 return;
 
             if (cachedWeapon != weapon || cachedSight != sight)
@@ -219,6 +213,10 @@ internal static class UnmagnifiedSightModels
 
             bool hideSight = setting.Value == SightModelAppearance.Hidden;
             int selectedOpacity = GetOpacity();
+            // A clip-on and the day optic can be separate attachments. Fade both casings
+            // with the same lens exclusions used when held, even during ADS transitions.
+            if (selectedOpacity < 100 && NativeScopeDisplay.Required(weapon, sight))
+                RenderHeldModels(weapon, selectedOpacity);
             if (hideSight || selectedOpacity == 0)
             {
                 foreach (var rear in rearMeshes)
@@ -615,7 +613,11 @@ internal static class UnmagnifiedSightModels
             return existing;
 
         Material clone = null;
-        if (source.HasProperty("_SurfaceType") && source.HasProperty("_BaseColor"))
+        // The PSO's inner tube is the unlit second material on the same mesh as the casing.
+        bool innerTube = source.name.StartsWith("scope_pso6x36 ", StringComparison.OrdinalIgnoreCase) &&
+            source.shader?.name == "HDRP/Unlit";
+        string colorProperty = innerTube ? "_UnlitColor" : "_BaseColor";
+        if (source.HasProperty("_SurfaceType") && source.HasProperty(colorProperty))
         {
             clone = new Material(source) { name = $"{source.name} (Clear Sights {modelOpacity}%)" };
             HDMaterial.SetSurfaceType(clone, true);
@@ -625,9 +627,9 @@ internal static class UnmagnifiedSightModels
             clone.SetFloat("_BlendMode", 0f);
             if (clone.HasProperty("_EnableBlendModePreserveSpecularLighting"))
                 clone.SetFloat("_EnableBlendModePreserveSpecularLighting", 0f);
-            Color color = clone.GetColor("_BaseColor");
+            Color color = clone.GetColor(colorProperty);
             color.a *= modelOpacity / 100f;
-            clone.SetColor("_BaseColor", color);
+            clone.SetColor(colorProperty, color);
             if (!HDMaterial.ValidateMaterial(clone))
             {
                 Object.Destroy(clone);

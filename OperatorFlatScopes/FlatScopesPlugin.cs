@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.30")]
+[BepInPlugin(Id, "Clear Sights", "0.6.31")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -153,8 +153,7 @@ public sealed class FlatScopesPlugin : BasePlugin
             PlayerNetworking player = __instance.PlayerNetworking;
             Weapon weapon = __instance.Weapon;
             if (sight == null || player == null || !player.isOwned || weapon == null ||
-                player.c_activeWeapon != weapon || NativeScopeDisplay.Required(weapon, sight) ||
-                weapon.ADS_Fixed?.ads?.ClipOn != null || __instance.NVGScopeObjectiveLens != null)
+                player.c_activeWeapon != weapon)
                 return;
 
             bool magnifier = sight.Flip?.IsMagnifier == true;
@@ -274,13 +273,21 @@ public sealed class FlatScopesPlugin : BasePlugin
                 lens == null || !lens.enabled || optic == null ||
                 weapon == null || !weapon.isOwned || !CanDrawMagnifiedView(weapon, aiming.PlayerNetworking) ||
                 !MagnifierSettled(aiming.ads) ||
-                !__instance.effectActive || optic.MagnificationMax <= 1 ||
+                !__instance.effectActive ||
                 main.orthographic || main.targetTexture != null)
                 return;
 
-            if (ScopeProjection.UsesStockDisplay(optic.name) || aiming.PlayerNetworking.nvgsOn ||
-                aiming.NVGScopeObjectiveLens != null || aiming.ads?.ClipOn != null ||
-                NativeScopeDisplay.Required(weapon, weapon.ADS_Fixed?.ads))
+            if (aiming.PlayerNetworking.nvgsOn)
+                return;
+            bool thermal = optic.name.Contains("REAP", StringComparison.OrdinalIgnoreCase) ||
+                optic.name.Contains("thermal", StringComparison.OrdinalIgnoreCase);
+            if (thermal || aiming.ads?.ClipOn != null || weapon.ADS_Fixed?.ads?.ClipOn != null ||
+                aiming.NVGScopeObjectiveLens != null || optic.name.Contains("PVS", StringComparison.OrdinalIgnoreCase))
+            {
+                FrameSensor(main, lens, weapon, thermal);
+                return;
+            }
+            if (optic.MagnificationMax <= 1 || ScopeProjection.UsesStockDisplay(optic.name))
             {
                 LogStockOptic(optic);
                 return;
@@ -417,6 +424,38 @@ public sealed class FlatScopesPlugin : BasePlugin
         {
             FallBack(error);
         }
+    }
+
+    private static void FrameSensor(Camera main, Renderer lens, Weapon weapon, bool thermal)
+    {
+        var ads = weapon.ADS_Fixed;
+        if (ads.CurrentAdsAmount < 0.98f || ads.ads != aiming.ads || !aiming.camEnabled ||
+            !lens.gameObject.activeInHierarchy || lens.forceRenderingOff)
+            return;
+
+        var view = main.worldToCameraMatrix;
+        Vector3 center = view.MultiplyPoint3x4(lens.bounds.center);
+        if (center.z >= -main.nearClipPlane || Vector3.Dot(center.normalized, Vector3.back) < 0.985f ||
+            Vector3.Dot(main.transform.forward, aiming.ads.SightForward) < 0.96f)
+            return;
+        float height = ScopeFOVHelper.GetRendererViewportHeight(main, lens);
+        float fov = ScopeProjection.SensorFov(main.fieldOfView, main.aspect, height, thermal);
+        if (!float.IsFinite(fov) || fov >= main.fieldOfView)
+            return;
+
+        // Enlarge the finished lens, including its shader and live sensor feed. The secondary
+        // camera already applies the selected power, so do not multiply it into this FOV.
+        RestoreCamera();
+        viewCamera = main;
+        originalFov = main.fieldOfView;
+        originalLocalPosition = main.transform.localPosition;
+        originalView = view;
+        restoreCustomView = view != Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * main.transform.worldToLocalMatrix;
+        if (reticleCanvas != null)
+            reticleCanvas.enabled = false;
+        main.fieldOfView = fov;
+        main.worldToCameraMatrix = Matrix4x4.Rotate(Quaternion.FromToRotation(center, Vector3.back)) * view;
+        appliedFrame = Time.frameCount;
     }
 
     internal static bool ReflexInView(ADSFixed ads, Transform eye, HWSReticleBrightness front)

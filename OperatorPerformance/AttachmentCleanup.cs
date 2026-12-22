@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace OperatorPerformance;
 
-[BepInPlugin(Id, "Performance for OPERATOR", "0.3.11")]
+[BepInPlugin(Id, "Performance for OPERATOR", "0.3.12")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class AttachmentCleanup : BasePlugin
 {

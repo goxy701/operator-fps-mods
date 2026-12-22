@@ -29,11 +29,11 @@ internal static class NativeScopeDisplay
 
     private static bool HasSpecialOptic(WeaponBase weapon)
     {
-        // The PVS-30 (1159) has no specification until the game links it to a day optic.
-        // The REAP-IR (1183) also needs its own display during that initial setup.
+        // Catalog IDs change between builds. A clip-on may have no specification at equip time.
         foreach (var part in weapon.GetComponentsInChildren<WeaponAttachment>(true))
             if (part != null && part.Category == AttachmentCategory.Scope &&
-                (part.CatalogId is 1159 or 1183 || ScopeProjection.UsesStockDisplay(part.name)))
+                (ScopeProjection.UsesStockDisplay(part.name) ||
+                 (part.WeaponModName() is { Length: > 0 } name && ScopeProjection.UsesStockDisplay(name))))
                 return true;
         foreach (var optic in weapon.GetComponentsInChildren<AttachmentOptic>(true))
             if (optic != null && (optic.IsNVGOptic || optic.NvgScopeController != null ||
