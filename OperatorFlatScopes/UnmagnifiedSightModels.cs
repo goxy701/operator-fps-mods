@@ -107,6 +107,12 @@ internal static class UnmagnifiedSightModels
             return;
 
         var sight = current.ads;
+        if (NativeScopeDisplay.Required(weapon, sight))
+        {
+            lastAimedSight = null;
+            Restore();
+            return;
+        }
         bool aiming = current.IsAiming || ((current._keyboardAimIntent || current._controllerAimHeld) &&
             current.CurrentAdsAmount > 0.01f);
         if (aiming)
@@ -144,6 +150,7 @@ internal static class UnmagnifiedSightModels
 
     private static void InvalidateAttachments(WeaponAttachmentRoot __instance)
     {
+        NativeScopeDisplay.Invalidate(__instance);
         FlatScopesPlugin.InvalidateAttachments(__instance);
         if (__instance == heldRoot)
             heldWeapon = null;
@@ -204,7 +211,7 @@ internal static class UnmagnifiedSightModels
         Restore();
         try
         {
-            if (!PrivateCoop.AllowsOptics() || sight == null)
+            if (!PrivateCoop.AllowsOptics() || sight == null || NativeScopeDisplay.Required(weapon, sight))
                 return;
 
             if (cachedWeapon != weapon || cachedSight != sight)

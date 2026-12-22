@@ -18,7 +18,13 @@ public static class ScopeProjection
     }
 
     public static bool UsesStockDisplay(string opticName) =>
-        opticName.Contains("REAP-IR", StringComparison.OrdinalIgnoreCase) ||
+        string.IsNullOrWhiteSpace(opticName) ||
+        opticName.Contains("REAP", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("PVS", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("NVG", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("ECOTI", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("nightvision", StringComparison.OrdinalIgnoreCase) ||
+        opticName.Contains("night-vision", StringComparison.OrdinalIgnoreCase) ||
         opticName.Contains("thermal", StringComparison.OrdinalIgnoreCase) ||
         opticName.Contains("digital", StringComparison.OrdinalIgnoreCase) ||
         opticName.Contains("night vision", StringComparison.OrdinalIgnoreCase);

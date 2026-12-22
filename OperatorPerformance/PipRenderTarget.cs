@@ -1,4 +1,6 @@
 using System;
+using AttachmentSystem.Weapons;
+using OperatorFlatScopes;
 using BepInEx.Logging;
 using HarmonyLib;
 using UltimateScopes;
@@ -36,6 +38,8 @@ internal static class PipRenderTarget
     {
         log = logger;
         textureProperty = Shader.PropertyToID("_ScopeRenderTexture");
+        harmony.Patch(AccessTools.Method(typeof(WeaponAttachmentRoot), nameof(WeaponAttachmentRoot.RebuildView)),
+            postfix: new HarmonyMethod(typeof(NativeScopeDisplay), nameof(NativeScopeDisplay.Invalidate)));
         AddHook(harmony, typeof(LoadoutManager), nameof(LoadoutManager.Initialize), nameof(Prepare));
         AddHook(harmony, typeof(ScopeInputSetter), "Update", nameof(FindActiveOptic), Priority.Last);
         AddHook(harmony, typeof(ScopeController), "LateUpdate", nameof(UseScreenFit), Priority.Last);
@@ -102,17 +106,13 @@ internal static class PipRenderTarget
 
         var scope = __instance.ScopeCamera;
         if (scope == null || !scope.effectActive || scope.ScopeSpecification == null ||
-            IsElectronic(scope.ScopeSpecification.name))
+            __instance.NVGScopeObjectiveLens != null || __instance.Weapon.ADS_Fixed?.ads?.ClipOn != null ||
+            ScopeProjection.UsesStockDisplay(scope.ScopeSpecification.name) ||
+            NativeScopeDisplay.Required(__instance.Weapon, sight))
             return;
         aiming = scope;
         aimingFrame = Time.frameCount;
     }
-
-    private static bool IsElectronic(string name) =>
-        name.Contains("thermal", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("reap", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("nvg", StringComparison.OrdinalIgnoreCase) ||
-        name.Contains("ecoti", StringComparison.OrdinalIgnoreCase);
 
     private static void UseScreenFit(ScopeController __instance)
     {

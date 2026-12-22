@@ -31,3 +31,7 @@ Open **Settings → Player → Clear Sights → Multiplayer optics**. Lone Wolf 
 - **All lobbies** allows local rendering as host or guest in public and private Steam lobbies. You must check that everyone uses the same mods yourself, including after new players join. This mode does not advertise a plugin list or verify other players automatically.
 
 The [OPERATOR Mod Policy](https://vectorinteractive.com/operator/mod-policy/) applies to multiplayer. The mod leaves the game's connection rules and modded-client identification intact.
+
+## Special optics
+
+Weapons carrying the AN/PVS-30 or REAP-IR retain the original picture-in-picture display and zoom controls. Both plugins exclude the whole weapon from scope resizing, full-screen conversion and sight fading, including when a day optic shares a mount with a clip-on. Changing the attachment rebuilds this decision. Head-mounted goggles alone do not trigger this weapon exclusion.

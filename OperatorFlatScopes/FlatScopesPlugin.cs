@@ -19,7 +19,7 @@ using RenderCallback = Il2CppSystem.Action<UnityEngine.Rendering.ScriptableRende
 
 namespace OperatorFlatScopes;
 
-[BepInPlugin(Id, "Clear Sights", "0.6.29")]
+[BepInPlugin(Id, "Clear Sights", "0.6.30")]
 [BepInProcess("OPERATOR.exe")]
 public sealed class FlatScopesPlugin : BasePlugin
 {
@@ -152,8 +152,9 @@ public sealed class FlatScopesPlugin : BasePlugin
             ADS sight = __instance.ads;
             PlayerNetworking player = __instance.PlayerNetworking;
             Weapon weapon = __instance.Weapon;
-            if (sight == null || sight.ClipOn != null || player == null || !player.isOwned || weapon == null ||
-                player.c_activeWeapon != weapon)
+            if (sight == null || player == null || !player.isOwned || weapon == null ||
+                player.c_activeWeapon != weapon || NativeScopeDisplay.Required(weapon, sight) ||
+                weapon.ADS_Fixed?.ads?.ClipOn != null || __instance.NVGScopeObjectiveLens != null)
                 return;
 
             bool magnifier = sight.Flip?.IsMagnifier == true;
@@ -277,7 +278,9 @@ public sealed class FlatScopesPlugin : BasePlugin
                 main.orthographic || main.targetTexture != null)
                 return;
 
-            if (ScopeProjection.UsesStockDisplay(optic.name) || aiming.PlayerNetworking.nvgsOn)
+            if (ScopeProjection.UsesStockDisplay(optic.name) || aiming.PlayerNetworking.nvgsOn ||
+                aiming.NVGScopeObjectiveLens != null || aiming.ads?.ClipOn != null ||
+                NativeScopeDisplay.Required(weapon, weapon.ADS_Fixed?.ads))
             {
                 LogStockOptic(optic);
                 return;

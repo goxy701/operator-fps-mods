@@ -4,6 +4,7 @@
     <BepInExRoot Condition="'$(BepInExRoot)' == ''">C:\Program Files (x86)\Steam\steamapps\common\OPERATOR\BepInEx</BepInExRoot>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../OperatorFlatScopes/ScopeProjection.cs;../OperatorFlatScopes/NativeScopeDisplay.cs" />
     <LoaderReference Include="BepInEx.Core;BepInEx.Unity.IL2CPP;Il2CppInterop.Runtime;0Harmony" />
     <GameReference Include="Assembly-CSharp;Assembly-CSharp-firstpass;Il2Cppmscorlib;Il2CppSystem.Core;Mirror;Unity.Addressables;UnityEngine.CoreModule;UnityEngine.UIModule;UnityEngine.UI;Unity.RenderPipelines.Core.Runtime;Unity.RenderPipelines.HighDefinition.Runtime" />
     <Reference Include="@(LoaderReference)">
